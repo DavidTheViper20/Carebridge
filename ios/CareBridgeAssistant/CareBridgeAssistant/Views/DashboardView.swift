@@ -325,16 +325,10 @@ struct SettingsView: View {
                     .foregroundStyle(viewModel.healthStatus?.shortcutsConnected == true ? .green : .orange)
             }
 
-            Section("Email (IMAP Direct)") {
+            Section("Email") {
                 TextField("Email", text: $viewModel.emailAddress)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.emailAddress)
-                TextField("IMAP Host", text: $viewModel.emailImapHost)
-                    .textInputAutocapitalization(.never)
-                TextField("Port", text: $viewModel.emailImapPort)
-                    .keyboardType(.numberPad)
-                TextField("Mailbox", text: $viewModel.emailImapMailbox)
-                    .textInputAutocapitalization(.never)
                 SecureField("Email Password", text: $viewModel.emailPassword)
 
                 Button(viewModel.emailConnectLoading ? "Connecting..." : "Connect Email") {

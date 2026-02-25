@@ -219,6 +219,13 @@ final class AppViewModel: ObservableObject {
             bannerMessage = "\(result.message). Pulled \(result.pulledMessages) email(s)."
             await refreshEmailConnectionStatus()
             await refreshFeed()
+        } catch let err as BackendClientError {
+            switch err {
+            case .serverMessage(let message):
+                bannerMessage = message
+            default:
+                bannerMessage = "Could not connect IMAP. Check credentials and server."
+            }
         } catch {
             bannerMessage = "Could not connect IMAP. Check credentials and server."
         }

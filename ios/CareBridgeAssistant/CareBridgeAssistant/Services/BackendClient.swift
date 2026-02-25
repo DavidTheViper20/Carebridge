@@ -20,16 +20,14 @@ enum BackendClientError: Error {
     case invalidURL
     case badResponse
     case invalidAuthURL
+    case serverMessage(String)
 }
 
 enum BackendEnvironment {
-    static var defaultBaseURL: String {
-        #if targetEnvironment(simulator)
-        return "http://127.0.0.1:8000"
-        #else
-        return "http://192.168.1.139:8000"
-        #endif
-    }
+    // static let defaultBaseURL = "http://127.0.0.1:8000"
+    // For a physical iPhone on your local network, comment the line above
+    // and uncomment the line below:
+    static let defaultBaseURL = "http://192.168.1.139:8000"
 }
 
 final class BackendClient {
@@ -197,7 +195,13 @@ final class BackendClient {
         request.httpBody = try encoder.encode(payload)
 
         let (data, response) = try await session.data(for: request)
-        guard let statusCode = (response as? HTTPURLResponse)?.statusCode, statusCode >= 200 && statusCode < 300 else {
+        guard let statusCode = (response as? HTTPURLResponse)?.statusCode else {
+            throw BackendClientError.badResponse
+        }
+        if statusCode < 200 || statusCode >= 300 {
+            if let payload = try? decoder.decode(EmailImapConnectResponse.self, from: data) {
+                throw BackendClientError.serverMessage(payload.message)
+            }
             throw BackendClientError.badResponse
         }
         return try decoder.decode(EmailImapConnectResponse.self, from: data)
@@ -212,7 +216,13 @@ final class BackendClient {
         request.httpMethod = "POST"
 
         let (data, response) = try await session.data(for: request)
-        guard let statusCode = (response as? HTTPURLResponse)?.statusCode, statusCode >= 200 && statusCode < 300 else {
+        guard let statusCode = (response as? HTTPURLResponse)?.statusCode else {
+            throw BackendClientError.badResponse
+        }
+        if statusCode < 200 || statusCode >= 300 {
+            if let payload = try? decoder.decode(EmailImapConnectResponse.self, from: data) {
+                throw BackendClientError.serverMessage(payload.message)
+            }
             throw BackendClientError.badResponse
         }
         return try decoder.decode(EmailImapConnectResponse.self, from: data)

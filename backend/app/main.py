@@ -412,7 +412,11 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 provider=provider,
                 error=str(exc),
             )
-            response = EmailImapConnectResponse(connected=False, pulled_messages=0, message="IMAP login failed")
+            response = EmailImapConnectResponse(
+                connected=False,
+                pulled_messages=0,
+                message=f"IMAP login failed: {exc}",
+            )
             return JSONResponse(response.model_dump(mode="json"), status_code=400)
 
         imap_credentials[payload.device_id] = cfg

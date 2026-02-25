@@ -96,17 +96,6 @@ struct OnboardingRootView: View {
                         viewModel.emailAddress = newValue
                     }
 
-                TextField("IMAP Host", text: $viewModel.emailImapHost)
-                    .textFieldStyle(.roundedBorder)
-                    .textInputAutocapitalization(.never)
-                HStack {
-                    TextField("Port", text: $viewModel.emailImapPort)
-                        .textFieldStyle(.roundedBorder)
-                        .keyboardType(.numberPad)
-                    TextField("Mailbox", text: $viewModel.emailImapMailbox)
-                        .textFieldStyle(.roundedBorder)
-                        .textInputAutocapitalization(.never)
-                }
                 SecureField("Email Password", text: $viewModel.emailPassword)
                     .textFieldStyle(.roundedBorder)
 
