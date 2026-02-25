@@ -335,7 +335,7 @@ struct SettingsView: View {
                     .keyboardType(.numberPad)
                 TextField("Mailbox", text: $viewModel.emailImapMailbox)
                     .textInputAutocapitalization(.never)
-                SecureField("App Password", text: $viewModel.emailPassword)
+                SecureField("Email Password", text: $viewModel.emailPassword)
 
                 Button(viewModel.emailConnectLoading ? "Connecting..." : "Connect Email") {
                     Task {

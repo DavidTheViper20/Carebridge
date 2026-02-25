@@ -96,29 +96,27 @@ struct OnboardingRootView: View {
                         viewModel.emailAddress = newValue
                     }
 
-                Picker("Provider", selection: $viewModel.emailProvider) {
-                    ForEach(EmailProvider.allCases) { provider in
-                        Text(provider.displayName).tag(provider)
-                    }
+                TextField("IMAP Host", text: $viewModel.emailImapHost)
+                    .textFieldStyle(.roundedBorder)
+                    .textInputAutocapitalization(.never)
+                HStack {
+                    TextField("Port", text: $viewModel.emailImapPort)
+                        .textFieldStyle(.roundedBorder)
+                        .keyboardType(.numberPad)
+                    TextField("Mailbox", text: $viewModel.emailImapMailbox)
+                        .textFieldStyle(.roundedBorder)
+                        .textInputAutocapitalization(.never)
                 }
-                .pickerStyle(.segmented)
+                SecureField("Email Password", text: $viewModel.emailPassword)
+                    .textFieldStyle(.roundedBorder)
 
                 Button("Connect Email") {
                     Task {
-                        if let url = await viewModel.beginEmailOAuth() {
-                            openURL(url)
-                        }
+                        await viewModel.connectEmailWithPassword()
                     }
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(CareBridgeTheme.secondary)
-
-                Button("I Approved Email Access") {
-                    Task {
-                        await viewModel.refreshEmailConnectionStatus()
-                    }
-                }
-                .buttonStyle(.bordered)
 
                 if viewModel.emailConnectLoading {
                     ProgressView("Checking email connection...")

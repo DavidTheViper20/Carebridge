@@ -23,10 +23,13 @@ enum BackendClientError: Error {
 }
 
 enum BackendEnvironment {
-    // static let defaultBaseURL = "http://127.0.0.1:8000"
-    // For a physical iPhone on your local network, comment the line above
-    // and uncomment the line below:
-    static let defaultBaseURL = "http://192.168.1.139:8000"
+    static var defaultBaseURL: String {
+        #if targetEnvironment(simulator)
+        return "http://127.0.0.1:8000"
+        #else
+        return "http://192.168.1.139:8000"
+        #endif
+    }
 }
 
 final class BackendClient {
