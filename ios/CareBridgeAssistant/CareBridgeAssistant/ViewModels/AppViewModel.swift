@@ -36,6 +36,10 @@ final class AppViewModel: ObservableObject {
     @Published var messages: [InboundMessage] = []
     @Published var tasks: [ExtractedTask] = []
     @Published var assistantSummary = ""
+    @Published var assistantMessages: [AssistantMessage] = []
+    @Published var assistantInputText = ""
+    @Published var assistantPanelOpen = false
+    @Published var assistantLoading = false
     @Published var selectedTaskForConfirmation: ExtractedTask?
     @Published var editingTask: ExtractedTask?
     @Published var editTitle = ""
@@ -218,6 +222,37 @@ final class AppViewModel: ObservableObject {
             messages = []
             tasks = []
             assistantSummary = "Backend is offline. Start backend and refresh."
+        }
+    }
+
+    func openAssistantPanel() {
+        assistantPanelOpen = true
+        if assistantMessages.isEmpty {
+            assistantMessages.append(
+                AssistantMessage(
+                    role: "assistant",
+                    text: "Hey, I’m your assistant. How can I help with your care documents or appointments today?"
+                )
+            )
+        }
+    }
+
+    func sendAssistantChat() async {
+        let prompt = assistantInputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !prompt.isEmpty else { return }
+
+        assistantMessages.append(AssistantMessage(role: "user", text: prompt))
+        assistantInputText = ""
+        assistantLoading = true
+
+        let context = messages.prefix(3).map { "\($0.sender): \($0.body)" }
+
+        defer { assistantLoading = false }
+        do {
+            let reply = try await backendClient.sendAssistantMessage(deviceId: deviceId, message: prompt, context: Array(context))
+            assistantMessages.append(AssistantMessage(role: "assistant", text: reply.reply))
+        } catch {
+            assistantMessages.append(AssistantMessage(role: "assistant", text: "I couldn’t reach ChatGPT right now. Check backend and API key settings."))
         }
     }
 

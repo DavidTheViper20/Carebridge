@@ -178,6 +178,29 @@ struct AssistantSummary {
     let body: String
 }
 
+struct AssistantChatRequest: Codable {
+    let deviceId: String
+    let message: String
+    let context: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case deviceId = "device_id"
+        case message
+        case context
+    }
+}
+
+struct AssistantChatResponse: Codable {
+    let reply: String
+    let model: String
+}
+
+struct AssistantMessage: Identifiable {
+    let id = UUID()
+    let role: String
+    let text: String
+}
+
 struct EmailOAuthStartResponse: Codable {
     let provider: EmailProvider
     let authURL: String

@@ -32,6 +32,14 @@ class Settings(BaseSettings):
     outlook_client_secret: str | None = None
     outlook_redirect_uri: str = "http://127.0.0.1:8000/email/oauth/callback"
 
+    openai_api_key: str | None = None
+    openai_model: str = "gpt-4o-mini"
+    assistant_system_prompt: str = (
+        "You are CareBridge, a calm cancer care assistant for this user only. "
+        "Help with documents, appointments, reminders, and planning. "
+        "Never provide diagnosis. Be concise, practical, and safety-aware."
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

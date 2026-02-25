@@ -108,3 +108,14 @@ class EmailConnectionStatus(BaseModel):
     pending_authorization: bool = False
     connected_at: datetime | None = None
     last_error: str | None = None
+
+
+class AssistantChatRequest(BaseModel):
+    device_id: str
+    message: str
+    context: list[str] = []
+
+
+class AssistantChatResponse(BaseModel):
+    reply: str
+    model: str

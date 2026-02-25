@@ -95,6 +95,24 @@ final class BackendClient {
         return try decoder.decode(FeedResponse.self, from: data)
     }
 
+    func sendAssistantMessage(deviceId: String, message: String, context: [String]) async throws -> AssistantChatResponse {
+        guard let url = URL(string: "/assistant/chat", relativeTo: baseURL) else {
+            throw BackendClientError.invalidURL
+        }
+
+        let payload = AssistantChatRequest(deviceId: deviceId, message: message, context: context)
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try encoder.encode(payload)
+
+        let (data, response) = try await session.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw BackendClientError.badResponse
+        }
+        return try decoder.decode(AssistantChatResponse.self, from: data)
+    }
+
     func sendUnsignedTestCallback(deviceId: String) async throws {
         // For simulator demos only. Production Shortcuts callback must use signed backend webhook payloads.
         guard let url = URL(string: "/email/simulate", relativeTo: baseURL) else {

@@ -40,26 +40,31 @@ struct CardContainer<Content: View>: View {
 }
 
 struct VoiceInteractionCircle: View {
+    var isActive: Bool = false
+    var onTap: (() -> Void)? = nil
     @State private var breathe = false
 
     var body: some View {
-        ZStack {
-            Circle()
-                .stroke(CareBridgeTheme.secondary.opacity(0.30), lineWidth: 10)
-                .frame(width: 140, height: 140)
+        Button(action: { onTap?() }) {
+            ZStack {
+                Circle()
+                    .stroke(CareBridgeTheme.secondary.opacity(0.30), lineWidth: 10)
+                    .frame(width: isActive ? 180 : 140, height: isActive ? 180 : 140)
 
-            Circle()
-                .fill(CareBridgeTheme.primary)
-                .frame(width: 86, height: 86)
-                .shadow(color: CareBridgeTheme.primary.opacity(breathe ? 0.32 : 0.14), radius: breathe ? 20 : 10)
-                .scaleEffect(breathe ? 1.03 : 0.97)
-                .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: breathe)
-                .overlay(Image(systemName: "waveform").foregroundStyle(.white).font(.title2))
+                Circle()
+                    .fill(CareBridgeTheme.primary)
+                    .frame(width: isActive ? 110 : 86, height: isActive ? 110 : 86)
+                    .shadow(color: CareBridgeTheme.primary.opacity(breathe ? 0.32 : 0.14), radius: breathe ? 20 : 10)
+                    .scaleEffect(breathe ? 1.03 : 0.97)
+                    .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: breathe)
+                    .overlay(Image(systemName: "waveform").foregroundStyle(.white).font(.title2))
+            }
+            .frame(width: isActive ? 180 : 140, height: isActive ? 180 : 140)
         }
-        .frame(width: 140, height: 140)
+        .buttonStyle(.plain)
         .onAppear {
             breathe = true
         }
-        .accessibilityLabel("Voice interaction ready")
+        .accessibilityLabel("Assistant interaction")
     }
 }

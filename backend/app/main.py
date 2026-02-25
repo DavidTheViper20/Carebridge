@@ -6,6 +6,8 @@ import asyncio
 from datetime import datetime, timezone
 from typing import Any
 
+import httpx
+
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import ValidationError
@@ -13,7 +15,16 @@ from pydantic import ValidationError
 from app.config import Settings, get_settings
 from app.email_oauth import OAuthStateStore, build_oauth_url
 from app.email_worker import EmailMonitorWorker
-from app.models import EmailConnectionStatus, EmailIngressPayload, EmailOAuthStartResponse, EmailProvider, InboundPayload, InboundSource
+from app.models import (
+    AssistantChatRequest,
+    AssistantChatResponse,
+    EmailConnectionStatus,
+    EmailIngressPayload,
+    EmailOAuthStartResponse,
+    EmailProvider,
+    InboundPayload,
+    InboundSource,
+)
 from app.security import redact_pii, verify_hmac_signature
 from app.store import InMemoryStore
 
@@ -113,6 +124,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.store = store
     app.state.worker = worker
     app.state.settings = settings
+
+    async def generate_assistant_reply(payload: AssistantChatRequest) -> AssistantChatResponse:
+        if not settings.openai_api_key:
+            fallback = (
+                "I’m your CareBridge assistant. I can help with appointments and document planning, "
+                "but ChatGPT isn’t connected yet. Add OPENAI_API_KEY in backend/.env."
+            )
+            return AssistantChatResponse(reply=fallback, model="offline-fallback")
+
+        system_prompt = settings.assistant_system_prompt
+        messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+        for ctx in payload.context[-8:]:
+            if ctx.strip():
+                messages.append({"role": "user", "content": ctx.strip()})
+        messages.append({"role": "user", "content": payload.message})
+
+        headers = {
+            "Authorization": f"Bearer {settings.openai_api_key}",
+            "Content-Type": "application/json",
+        }
+        body = {
+            "model": settings.openai_model,
+            "messages": messages,
+            "temperature": 0.2,
+        }
+
+        async with httpx.AsyncClient(timeout=45) as client:
+            resp = await client.post("https://api.openai.com/v1/chat/completions", headers=headers, json=body)
+            if resp.status_code >= 400:
+                detail = f"assistant API error {resp.status_code}"
+                raise HTTPException(status_code=502, detail=detail)
+            data = resp.json()
+
+        try:
+            text = data["choices"][0]["message"]["content"].strip()
+        except Exception:
+            raise HTTPException(status_code=502, detail="assistant response parse error")
+
+        return AssistantChatResponse(reply=text, model=settings.openai_model)
 
     @app.on_event("startup")
     async def _startup() -> None:
@@ -277,6 +327,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/feed")
     async def feed(device_id: str | None = None) -> JSONResponse:
         return JSONResponse(store.get_feed(device_id=device_id))
+
+    @app.post("/assistant/chat")
+    async def assistant_chat(payload: AssistantChatRequest) -> JSONResponse:
+        result = await generate_assistant_reply(payload)
+        return JSONResponse(result.model_dump(mode="json"))
 
     @app.get("/debug/state")
     async def debug_state(_: Settings = Depends(get_settings)) -> JSONResponse:

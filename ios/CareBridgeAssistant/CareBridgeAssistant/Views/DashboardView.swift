@@ -58,12 +58,57 @@ struct DashboardView: View {
     private var assistantSection: some View {
         CardContainer(title: "Assistant") {
             VStack(spacing: 14) {
-                VoiceInteractionCircle()
+                VoiceInteractionCircle(isActive: viewModel.assistantPanelOpen) {
+                    withAnimation(.spring(duration: 0.35)) {
+                        viewModel.openAssistantPanel()
+                    }
+                }
+
                 Text(viewModel.assistantSummary.isEmpty ? "I will summarize care updates here and suggest next actions." : viewModel.assistantSummary)
                     .font(.body)
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
+
+                if viewModel.assistantPanelOpen {
+                    VStack(spacing: 10) {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 8) {
+                                ForEach(viewModel.assistantMessages) { msg in
+                                    HStack {
+                                        if msg.role == "assistant" {
+                                            Text(msg.text)
+                                                .padding(10)
+                                                .background(Color.blue.opacity(0.08))
+                                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                            Spacer()
+                                        } else {
+                                            Spacer()
+                                            Text(msg.text)
+                                                .padding(10)
+                                                .background(Color.green.opacity(0.12))
+                                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                        }
+                                    }
+                                }
+                                if viewModel.assistantLoading {
+                                    ProgressView("Thinking…")
+                                }
+                            }
+                        }
+                        .frame(maxHeight: 220)
+
+                        HStack {
+                            TextField("Ask your assistant…", text: $viewModel.assistantInputText)
+                                .textFieldStyle(.roundedBorder)
+                            Button("Send") {
+                                Task { await viewModel.sendAssistantChat() }
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                    .transition(.opacity)
+                }
             }
         }
     }
