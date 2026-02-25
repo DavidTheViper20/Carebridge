@@ -1,0 +1,336 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 60;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AA0000010000000000000001 /* CareBridgeAssistantApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000010000000000000001 /* CareBridgeAssistantApp.swift */; };
+		AA0000020000000000000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000020000000000000001 /* ContentView.swift */; };
+		AA0000030000000000000001 /* CoreModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000030000000000000001 /* CoreModels.swift */; };
+		AA0000040000000000000001 /* DemoSeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000040000000000000001 /* DemoSeed.swift */; };
+		AA0000050000000000000001 /* AssistantServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000050000000000000001 /* AssistantServices.swift */; };
+		AA0000060000000000000001 /* BackendClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000060000000000000001 /* BackendClient.swift */; };
+		AA0000070000000000000001 /* CalendarService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000070000000000000001 /* CalendarService.swift */; };
+		AA0000080000000000000001 /* TTSPlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000080000000000000001 /* TTSPlayback.swift */; };
+		AA0000090000000000000001 /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000090000000000000001 /* AppViewModel.swift */; };
+		AA00000A0000000000000001 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA10000A0000000000000001 /* Components.swift */; };
+		AA00000B0000000000000001 /* OnboardingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA10000B0000000000000001 /* OnboardingViews.swift */; };
+		AA00000C0000000000000001 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA10000C0000000000000001 /* DashboardView.swift */; };
+		AA00000D0000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA10000D0000000000000001 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		AA1000010000000000000001 /* CareBridgeAssistantApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CareBridgeAssistantApp.swift; sourceTree = "<group>"; };
+		AA1000020000000000000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		AA1000030000000000000001 /* CoreModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreModels.swift; sourceTree = "<group>"; };
+		AA1000040000000000000001 /* DemoSeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoSeed.swift; sourceTree = "<group>"; };
+		AA1000050000000000000001 /* AssistantServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantServices.swift; sourceTree = "<group>"; };
+		AA1000060000000000000001 /* BackendClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendClient.swift; sourceTree = "<group>"; };
+		AA1000070000000000000001 /* CalendarService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarService.swift; sourceTree = "<group>"; };
+		AA1000080000000000000001 /* TTSPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TTSPlayback.swift; sourceTree = "<group>"; };
+		AA1000090000000000000001 /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppViewModel.swift; sourceTree = "<group>"; };
+		AA10000A0000000000000001 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		AA10000B0000000000000001 /* OnboardingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingViews.swift; sourceTree = "<group>"; };
+		AA10000C0000000000000001 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		AA10000D0000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AA10000E0000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AA10000F0000000000000001 /* CareBridgeAssistant.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CareBridgeAssistant.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AA2000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AA3000010000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				AA3000020000000000000001 /* CareBridgeAssistant */,
+				AA3000030000000000000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		AA3000020000000000000001 /* CareBridgeAssistant */ = {
+			isa = PBXGroup;
+			children = (
+				AA1000010000000000000001 /* CareBridgeAssistantApp.swift */,
+				AA1000020000000000000001 /* ContentView.swift */,
+				AA3000040000000000000001 /* Models */,
+				AA3000050000000000000001 /* Services */,
+				AA3000060000000000000001 /* ViewModels */,
+				AA3000070000000000000001 /* Views */,
+				AA10000D0000000000000001 /* Assets.xcassets */,
+				AA10000E0000000000000001 /* Info.plist */,
+			);
+			path = CareBridgeAssistant;
+			sourceTree = "<group>";
+		};
+		AA3000030000000000000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AA10000F0000000000000001 /* CareBridgeAssistant.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AA3000040000000000000001 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				AA1000030000000000000001 /* CoreModels.swift */,
+				AA1000040000000000000001 /* DemoSeed.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		AA3000050000000000000001 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				AA1000050000000000000001 /* AssistantServices.swift */,
+				AA1000060000000000000001 /* BackendClient.swift */,
+				AA1000070000000000000001 /* CalendarService.swift */,
+				AA1000080000000000000001 /* TTSPlayback.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		AA3000060000000000000001 /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				AA1000090000000000000001 /* AppViewModel.swift */,
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		AA3000070000000000000001 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				AA10000A0000000000000001 /* Components.swift */,
+				AA10000B0000000000000001 /* OnboardingViews.swift */,
+				AA10000C0000000000000001 /* DashboardView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AA4000010000000000000001 /* CareBridgeAssistant */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA5000020000000000000001 /* Build configuration list for PBXNativeTarget "CareBridgeAssistant" */;
+			buildPhases = (
+				AA2000010000000000000001 /* Frameworks */,
+				AA6000010000000000000001 /* Sources */,
+				AA6000020000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CareBridgeAssistant;
+			productName = CareBridgeAssistant;
+			productReference = AA10000F0000000000000001 /* CareBridgeAssistant.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AA5000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					AA4000010000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = AA5000030000000000000001 /* Build configuration list for PBXProject "CareBridgeAssistant" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = AA3000010000000000000001;
+			productRefGroup = AA3000030000000000000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AA4000010000000000000001 /* CareBridgeAssistant */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AA6000020000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA00000D0000000000000001 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AA6000010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000010000000000000001 /* CareBridgeAssistantApp.swift in Sources */,
+				AA0000020000000000000001 /* ContentView.swift in Sources */,
+				AA0000030000000000000001 /* CoreModels.swift in Sources */,
+				AA0000040000000000000001 /* DemoSeed.swift in Sources */,
+				AA0000050000000000000001 /* AssistantServices.swift in Sources */,
+				AA0000060000000000000001 /* BackendClient.swift in Sources */,
+				AA0000070000000000000001 /* CalendarService.swift in Sources */,
+				AA0000080000000000000001 /* TTSPlayback.swift in Sources */,
+				AA0000090000000000000001 /* AppViewModel.swift in Sources */,
+				AA00000A0000000000000001 /* Components.swift in Sources */,
+				AA00000B0000000000000001 /* OnboardingViews.swift in Sources */,
+				AA00000C0000000000000001 /* DashboardView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		AA7000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		AA7000020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		AA7000030000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 793VW44BHP;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CareBridgeAssistant/Info.plist;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.CareBridgeAssistant;
+				PRODUCT_NAME = CareBridge;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		AA7000040000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 793VW44BHP;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CareBridgeAssistant/Info.plist;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.CareBridgeAssistant;
+				PRODUCT_NAME = CareBridge;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AA5000020000000000000001 /* Build configuration list for PBXNativeTarget "CareBridgeAssistant" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA7000030000000000000001 /* Debug */,
+				AA7000040000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA5000030000000000000001 /* Build configuration list for PBXProject "CareBridgeAssistant" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA7000010000000000000001 /* Debug */,
+				AA7000020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = AA5000010000000000000001 /* Project object */;
+}

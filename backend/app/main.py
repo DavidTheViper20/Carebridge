@@ -1,0 +1,295 @@
+from __future__ import annotations
+
+import json
+import logging
+import asyncio
+from datetime import datetime, timezone
+from typing import Any
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import ValidationError
+
+from app.config import Settings, get_settings
+from app.email_oauth import OAuthStateStore, build_oauth_url
+from app.email_worker import EmailMonitorWorker
+from app.models import EmailConnectionStatus, EmailIngressPayload, EmailOAuthStartResponse, EmailProvider, InboundPayload, InboundSource
+from app.security import redact_pii, verify_hmac_signature
+from app.store import InMemoryStore
+
+logger = logging.getLogger("carebridge")
+logging.basicConfig(level=logging.INFO)
+
+
+def _extract_text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, (int, float, bool)):
+        return str(value)
+    if isinstance(value, list):
+        parts = [_extract_text(item) for item in value]
+        return " ".join(part for part in parts if part).strip()
+    if isinstance(value, dict):
+        for key in ("content", "text", "body", "message", "value"):
+            text = _extract_text(value.get(key))
+            if text:
+                return text
+    return ""
+
+
+def _normalize_imessage_payload(data: dict[str, Any]) -> dict[str, Any]:
+    shortcut_input = data.get("shortcut_input") or data.get("shortcutInput") or data.get("input")
+
+    sender = _extract_text(data.get("sender")) or _extract_text(data.get("from")) or _extract_text(data.get("sender_name"))
+    if not sender:
+        sender = "Unknown Sender"
+
+    timestamp = (
+        _extract_text(data.get("timestamp"))
+        or _extract_text(data.get("date"))
+        or _extract_text(data.get("received_at"))
+        or datetime.now(tz=timezone.utc).isoformat()
+    )
+
+    message_body = (
+        _extract_text(data.get("message_body"))
+        or _extract_text(data.get("body"))
+        or _extract_text(data.get("messageText"))
+        or _extract_text(data.get("message_text"))
+        or _extract_text(data.get("text"))
+        or _extract_text(shortcut_input)
+    )
+
+    source = _extract_text(data.get("source")) or "imessage_shortcut"
+    device_id = _extract_text(data.get("device_id")) or _extract_text(data.get("deviceId")) or _extract_text(data.get("device"))
+
+    return {
+        "sender": sender,
+        "timestamp": timestamp,
+        "message_body": message_body,
+        "source": source,
+        "device_id": device_id,
+    }
+
+
+def _parse_imessage_payload(raw_body: bytes) -> InboundPayload:
+    try:
+        payload = InboundPayload.model_validate_json(raw_body)
+        if payload.message_body.strip():
+            return payload
+    except ValidationError:
+        pass
+
+    try:
+        data = json.loads(raw_body.decode("utf-8"))
+    except Exception as exc:  # pragma: no cover - defensive
+        raise HTTPException(status_code=422, detail=f"invalid JSON payload: {exc}") from exc
+
+    try:
+        normalized = _normalize_imessage_payload(data if isinstance(data, dict) else {})
+        return InboundPayload.model_validate(normalized)
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=exc.errors()) from exc
+
+
+def require_valid_signature(raw_body: bytes, signature_header: str | None, settings: Settings) -> None:
+    if not signature_header and (settings.allow_unsigned_webhooks_dev or settings.env != "production"):
+        logger.warning("unsigned webhook accepted in dev mode")
+        return
+    if not verify_hmac_signature(raw_body, signature_header, settings.webhook_hmac_secret):
+        raise HTTPException(status_code=401, detail="invalid signature")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    store = InMemoryStore(settings)
+    worker = EmailMonitorWorker(store=store, settings=settings, poll_seconds=settings.email_poll_seconds)
+    oauth_states = OAuthStateStore()
+    worker_task: asyncio.Task | None = None
+
+    app = FastAPI(title=settings.app_name, version="0.1.0")
+    app.state.store = store
+    app.state.worker = worker
+    app.state.settings = settings
+
+    @app.on_event("startup")
+    async def _startup() -> None:
+        nonlocal worker_task
+        if settings.email_poll_enabled:
+            worker_task = asyncio.create_task(worker.run_forever())
+
+    @app.on_event("shutdown")
+    async def _shutdown() -> None:
+        nonlocal worker_task
+        worker.stop()
+        if worker_task:
+            worker_task.cancel()
+            try:
+                await worker_task
+            except asyncio.CancelledError:
+                pass
+            worker_task = None
+
+    @app.get("/health")
+    async def healthcheck() -> dict[str, str]:
+        return {"status": "ok", "service": settings.app_name}
+
+    @app.post("/webhook/imessage")
+    async def imessage_webhook(
+        request: Request,
+        x_carebridge_signature: str | None = Header(default=None),
+    ) -> JSONResponse:
+        raw_body = await request.body()
+        require_valid_signature(raw_body, x_carebridge_signature, settings)
+        payload = _parse_imessage_payload(raw_body)
+
+        logger.info("imessage webhook accepted sender=%s", redact_pii(payload.sender))
+        result = store.ingest(payload)
+        return JSONResponse(result.model_dump(mode="json"))
+
+    @app.post("/webhook/test-callback")
+    async def test_callback(
+        request: Request,
+        payload: InboundPayload,
+        x_carebridge_signature: str | None = Header(default=None),
+    ) -> JSONResponse:
+        raw_body = await request.body()
+        require_valid_signature(raw_body, x_carebridge_signature, settings)
+        if payload.source != InboundSource.test_callback:
+            raise HTTPException(status_code=400, detail="source must be test_callback")
+
+        result = store.ingest(payload)
+        return JSONResponse(result.model_dump(mode="json"))
+
+    @app.post("/email/ingest")
+    async def email_ingest(
+        request: Request,
+        payload: EmailIngressPayload,
+        x_carebridge_signature: str | None = Header(default=None),
+    ) -> JSONResponse:
+        raw_body = await request.body()
+        require_valid_signature(raw_body, x_carebridge_signature, settings)
+
+        inbound = InboundPayload(
+            sender=payload.sender,
+            timestamp=payload.timestamp,
+            message_body=payload.body,
+            source=payload.source,
+            device_id=payload.device_id,
+        )
+        logger.info("email ingest accepted sender=%s", redact_pii(payload.sender))
+        result = store.ingest(inbound, subject=payload.subject)
+        return JSONResponse(result.model_dump(mode="json"))
+
+    @app.post("/email/simulate")
+    async def email_simulate(payload: EmailIngressPayload) -> JSONResponse:
+        inbound = InboundPayload(
+            sender=payload.sender,
+            timestamp=payload.timestamp,
+            message_body=payload.body,
+            source=payload.source,
+            device_id=payload.device_id,
+        )
+        result = store.ingest(inbound, subject=payload.subject)
+        return JSONResponse(result.model_dump(mode="json"))
+
+    @app.get("/email/oauth/start")
+    async def email_oauth_start(
+        request: Request,
+        provider: EmailProvider = Query(...),
+        device_id: str = Query(...),
+        email: str = Query(...),
+    ) -> JSONResponse:
+        pending = oauth_states.create(device_id=device_id, email=email, provider=provider)
+        auth_url, dev_mode = build_oauth_url(
+            settings=settings,
+            pending=pending,
+            public_base_url=str(request.base_url).rstrip("/"),
+        )
+        store.mark_email_pending(device_id=device_id, email=email, provider=provider)
+        payload = EmailOAuthStartResponse(
+            provider=provider,
+            auth_url=auth_url,
+            state=pending.state,
+            dev_mode=dev_mode,
+        )
+        return JSONResponse(payload.model_dump(mode="json"))
+
+    @app.get("/email/oauth/callback")
+    async def email_oauth_callback(
+        state: str = Query(...),
+        code: str | None = Query(default=None),
+        error: str | None = Query(default=None),
+    ) -> HTMLResponse:
+        pending = oauth_states.consume(state)
+        if pending is None:
+            raise HTTPException(status_code=400, detail="invalid or expired oauth state")
+
+        if error:
+            store.mark_email_error(
+                device_id=pending.device_id,
+                email=pending.email,
+                provider=pending.provider,
+                error=error,
+            )
+            return HTMLResponse(
+                "<h2>CareBridge Email Connection Failed</h2><p>Please return to the app and try again.</p>",
+                status_code=400,
+            )
+
+        if not code:
+            store.mark_email_error(
+                device_id=pending.device_id,
+                email=pending.email,
+                provider=pending.provider,
+                error="missing authorization code",
+            )
+            raise HTTPException(status_code=400, detail="missing authorization code")
+
+        # TODO: Exchange authorization code for refresh/access tokens and store encrypted credentials.
+        store.mark_email_connected(device_id=pending.device_id, email=pending.email, provider=pending.provider)
+        return HTMLResponse(
+            "<h2>CareBridge Email Connected</h2><p>You can return to the app and tap \"I Approved Email Access\".</p>"
+        )
+
+    @app.get("/email/oauth/dev-complete")
+    async def email_oauth_dev_complete(state: str = Query(...)) -> HTMLResponse:
+        pending = oauth_states.consume(state)
+        if pending is None:
+            raise HTTPException(status_code=400, detail="invalid or expired oauth state")
+        store.mark_email_connected(device_id=pending.device_id, email=pending.email, provider=pending.provider)
+        return HTMLResponse(
+            "<h2>CareBridge Email Connected (Dev Mode)</h2><p>Return to app and tap \"I Approved Email Access\".</p>"
+        )
+
+    @app.get("/email/status/{device_id}")
+    async def email_status(device_id: str) -> JSONResponse:
+        status: EmailConnectionStatus = store.email_status(device_id)
+        return JSONResponse(status.model_dump(mode="json"))
+
+    @app.get("/onboarding/connectivity/{device_id}")
+    async def onboarding_status(device_id: str) -> JSONResponse:
+        status = store.health(device_id)
+        return JSONResponse(status.model_dump(mode="json"))
+
+    @app.get("/feed")
+    async def feed(device_id: str | None = None) -> JSONResponse:
+        return JSONResponse(store.get_feed(device_id=device_id))
+
+    @app.get("/debug/state")
+    async def debug_state(_: Settings = Depends(get_settings)) -> JSONResponse:
+        return JSONResponse(
+            {
+                "messages": len(store.messages),
+                "tasks": len(store.tasks),
+                "callbacks": {k: v.astimezone(timezone.utc).isoformat() for k, v in store.callbacks.items()},
+                "email_connections": {k: v.model_dump(mode="json") for k, v in store.email_connections.items()},
+            }
+        )
+
+    return app
+
+
+app = create_app()

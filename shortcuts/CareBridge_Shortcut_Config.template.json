@@ -1,0 +1,14 @@
+{
+  "name": "CareBridge Message Relay",
+  "webhook_base_url": "http://127.0.0.1:8000",
+  "webhook_imessage_path": "/webhook/imessage",
+  "webhook_test_path": "/webhook/test-callback",
+  "device_id": "SET_FROM_APP",
+  "source": "imessage_shortcut",
+  "test_source": "test_callback",
+  "keywords": [
+    "Appointment",
+    "Northern Health",
+    "Health Practitioner"
+  ]
+}

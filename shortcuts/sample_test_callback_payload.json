@@ -1,0 +1,7 @@
+{
+  "sender": "CareBridge Test",
+  "timestamp": "2026-02-25T18:35:00Z",
+  "message_body": "Shortcut test callback",
+  "source": "test_callback",
+  "device_id": "ios-device-123"
+}

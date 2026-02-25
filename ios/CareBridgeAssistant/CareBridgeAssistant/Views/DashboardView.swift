@@ -1,0 +1,295 @@
+import SwiftUI
+
+enum DashboardRoute: Hashable {
+    case fileManagement
+    case appointments
+    case settings
+}
+
+struct DashboardView: View {
+    @EnvironmentObject private var viewModel: AppViewModel
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    if let banner = viewModel.bannerMessage {
+                        Text(banner)
+                            .font(.footnote)
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.white.opacity(0.86))
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+
+                    assistantSection
+                    quickActionsSection
+                }
+                .padding()
+            }
+            .navigationTitle("CareBridge Assistant")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink(value: DashboardRoute.settings) {
+                        Image(systemName: "gearshape.fill")
+                            .foregroundStyle(CareBridgeTheme.primary)
+                    }
+                    .accessibilityLabel("Settings")
+                }
+            }
+            .navigationDestination(for: DashboardRoute.self) { route in
+                switch route {
+                case .fileManagement:
+                    FileManagementView()
+                case .appointments:
+                    AppointmentsView()
+                        .environmentObject(viewModel)
+                case .settings:
+                    SettingsView()
+                        .environmentObject(viewModel)
+                }
+            }
+            .task {
+                await viewModel.refreshFeed()
+            }
+        }
+    }
+
+    private var assistantSection: some View {
+        CardContainer(title: "Assistant") {
+            VStack(spacing: 14) {
+                VoiceInteractionCircle()
+                Text(viewModel.assistantSummary.isEmpty ? "I will summarize care updates here and suggest next actions." : viewModel.assistantSummary)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private var quickActionsSection: some View {
+        CardContainer(title: "Quick Actions") {
+            QuickActionLink(
+                title: "File Management",
+                subtitle: "Upload records and organize documents",
+                icon: "folder.fill",
+                tint: CareBridgeTheme.primary,
+                route: .fileManagement
+            )
+
+            QuickActionLink(
+                title: "Appointments",
+                subtitle: "Review, confirm, edit, or dismiss",
+                icon: "calendar",
+                tint: CareBridgeTheme.secondary,
+                route: .appointments
+            )
+        }
+    }
+}
+
+struct QuickActionLink: View {
+    let title: String
+    let subtitle: String
+    let icon: String
+    let tint: Color
+    let route: DashboardRoute
+
+    var body: some View {
+        NavigationLink(value: route) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(tint)
+                    .clipShape(Circle())
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(.secondary)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(tint.opacity(0.22), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct FileManagementView: View {
+    var body: some View {
+        List {
+            Section("Files") {
+                Text("Upload and document workflows can be connected here.")
+                    .foregroundStyle(.secondary)
+            }
+            Section("Status") {
+                Text("No files available yet.")
+            }
+        }
+        .navigationTitle("File Management")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct AppointmentsView: View {
+    @EnvironmentObject private var viewModel: AppViewModel
+    @State private var editTask: ExtractedTask?
+
+    var body: some View {
+        List {
+            if viewModel.tasks.isEmpty {
+                Text("No appointments available.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(viewModel.tasks) { task in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(task.summary)
+                            .font(.headline)
+                        Text(task.calendarSuggestion.title)
+                        if let startIso = task.calendarSuggestion.startIso {
+                            Text(startIso)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        HStack {
+                            Button("Confirm") {
+                                viewModel.confirmTaskForCalendar(task)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(CareBridgeTheme.primary)
+
+                            Button("Edit") {
+                                editTask = task
+                            }
+                            .buttonStyle(.bordered)
+
+                            Button("Dismiss") {
+                                viewModel.dismissTask(task)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
+            }
+        }
+        .navigationTitle("Appointments")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("Create Calendar Event", isPresented: Binding(get: {
+            viewModel.selectedTaskForConfirmation != nil
+        }, set: { newValue in
+            if !newValue {
+                viewModel.selectedTaskForConfirmation = nil
+            }
+        })) {
+            Button("Cancel", role: .cancel) {
+                viewModel.selectedTaskForConfirmation = nil
+            }
+            Button("Confirm") {
+                Task {
+                    await viewModel.createCalendarEventForSelectedTask()
+                }
+            }
+        } message: {
+            if let task = viewModel.selectedTaskForConfirmation {
+                Text("\(task.calendarSuggestion.title)\n\(task.calendarSuggestion.startIso ?? "Date not found")")
+            }
+        }
+        .fullScreenCover(item: $editTask) { task in
+            AppointmentEditView(task: task)
+                .environmentObject(viewModel)
+        }
+    }
+}
+
+struct AppointmentEditView: View {
+    let task: ExtractedTask
+    @EnvironmentObject private var viewModel: AppViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var title: String
+    @State private var startIso: String
+    @State private var location: String
+
+    init(task: ExtractedTask) {
+        self.task = task
+        _title = State(initialValue: task.calendarSuggestion.title)
+        _startIso = State(initialValue: task.calendarSuggestion.startIso ?? "")
+        _location = State(initialValue: task.calendarSuggestion.location ?? "")
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Calendar Suggestion") {
+                    TextField("Title", text: $title)
+                    TextField("Start ISO8601", text: $startIso)
+                    TextField("Location", text: $location)
+                }
+            }
+            .navigationTitle("Edit Appointment")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Save") {
+                        viewModel.updateTaskSuggestion(
+                            taskID: task.id,
+                            title: title,
+                            startIso: startIso,
+                            location: location
+                        )
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct SettingsView: View {
+    @EnvironmentObject private var viewModel: AppViewModel
+
+    var body: some View {
+        List {
+            Section("Backend") {
+                Text("Device ID: \(viewModel.shortDeviceId)")
+                    .font(.footnote.monospaced())
+                Text(viewModel.healthStatus?.shortcutsConnected == true ? "Callback connected" : "Callback not connected")
+                    .foregroundStyle(viewModel.healthStatus?.shortcutsConnected == true ? .green : .orange)
+            }
+
+            Section("Developer") {
+                Toggle("Demo Mode", isOn: $viewModel.useDemoMode)
+                Button("Refresh Feed") {
+                    Task {
+                        await viewModel.refreshFeed()
+                    }
+                }
+            }
+        }
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
