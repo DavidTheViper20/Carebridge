@@ -234,3 +234,33 @@ struct EmailConnectionStatus: Codable {
         case lastError = "last_error"
     }
 }
+
+struct EmailImapConnectRequest: Codable {
+    let deviceId: String
+    let email: String
+    let host: String
+    let port: Int
+    let password: String
+    let mailbox: String
+
+    enum CodingKeys: String, CodingKey {
+        case deviceId = "device_id"
+        case email
+        case host
+        case port
+        case password
+        case mailbox
+    }
+}
+
+struct EmailImapConnectResponse: Codable {
+    let connected: Bool
+    let pulledMessages: Int
+    let message: String
+
+    enum CodingKeys: String, CodingKey {
+        case connected
+        case pulledMessages = "pulled_messages"
+        case message
+    }
+}

@@ -173,4 +173,45 @@ final class BackendClient {
         }
         return try decoder.decode(EmailConnectionStatus.self, from: data)
     }
+
+    func connectImap(deviceId: String, email: String, host: String, port: Int, password: String, mailbox: String) async throws -> EmailImapConnectResponse {
+        guard let url = URL(string: "/email/connect-imap", relativeTo: baseURL) else {
+            throw BackendClientError.invalidURL
+        }
+
+        let payload = EmailImapConnectRequest(
+            deviceId: deviceId,
+            email: email,
+            host: host,
+            port: port,
+            password: password,
+            mailbox: mailbox
+        )
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try encoder.encode(payload)
+
+        let (data, response) = try await session.data(for: request)
+        guard let statusCode = (response as? HTTPURLResponse)?.statusCode, statusCode >= 200 && statusCode < 300 else {
+            throw BackendClientError.badResponse
+        }
+        return try decoder.decode(EmailImapConnectResponse.self, from: data)
+    }
+
+    func pullEmail(deviceId: String) async throws -> EmailImapConnectResponse {
+        guard let url = URL(string: "/email/pull/\(deviceId)", relativeTo: baseURL) else {
+            throw BackendClientError.invalidURL
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+
+        let (data, response) = try await session.data(for: request)
+        guard let statusCode = (response as? HTTPURLResponse)?.statusCode, statusCode >= 200 && statusCode < 300 else {
+            throw BackendClientError.badResponse
+        }
+        return try decoder.decode(EmailImapConnectResponse.self, from: data)
+    }
 }

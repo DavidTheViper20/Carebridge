@@ -3,7 +3,10 @@ from __future__ import annotations
 import json
 import logging
 import asyncio
+import imaplib
 from datetime import datetime, timezone
+from email import message_from_bytes, policy
+from email.utils import parsedate_to_datetime
 from typing import Any, Dict, List, Optional
 
 import httpx
@@ -19,6 +22,8 @@ from app.models import (
     AssistantChatRequest,
     AssistantChatResponse,
     EmailConnectionStatus,
+    EmailImapConnectRequest,
+    EmailImapConnectResponse,
     EmailIngressPayload,
     EmailOAuthStartResponse,
     EmailProvider,
@@ -113,6 +118,78 @@ def require_valid_signature(raw_body: bytes, signature_header: Optional[str], se
         raise HTTPException(status_code=401, detail="invalid signature")
 
 
+def _extract_plain_text_from_email(msg) -> str:
+    if msg.is_multipart():
+        for part in msg.walk():
+            content_type = part.get_content_type()
+            content_disposition = (part.get("Content-Disposition") or "").lower()
+            if content_type == "text/plain" and "attachment" not in content_disposition:
+                payload = part.get_payload(decode=True) or b""
+                charset = part.get_content_charset() or "utf-8"
+                return payload.decode(charset, errors="ignore").strip()
+        return ""
+    payload = msg.get_payload(decode=True) or b""
+    charset = msg.get_content_charset() or "utf-8"
+    return payload.decode(charset, errors="ignore").strip()
+
+
+def _pull_imap_once(store: InMemoryStore, cfg: Dict[str, Any]) -> int:
+    pulled = 0
+    host = cfg["host"]
+    port = int(cfg.get("port", 993))
+    username = cfg["email"]
+    password = cfg["password"]
+    mailbox = cfg.get("mailbox") or "INBOX"
+    device_id = cfg["device_id"]
+
+    with imaplib.IMAP4_SSL(host, port) as client:
+        client.login(username, password)
+        client.select(mailbox)
+        status, data = client.search(None, "UNSEEN")
+        if status != "OK":
+            return 0
+
+        uid_list = (data[0] or b"").split()
+        for uid_bytes in uid_list:
+            status, message_data = client.fetch(uid_bytes, "(RFC822)")
+            if status != "OK" or not message_data:
+                continue
+
+            raw = message_data[0][1]
+            if not raw:
+                continue
+
+            email_msg = message_from_bytes(raw, policy=policy.default)
+            sender = (email_msg.get("From") or username).strip()
+            subject = (email_msg.get("Subject") or "").strip()
+            body = _extract_plain_text_from_email(email_msg) or subject
+            message_date = email_msg.get("Date")
+
+            if message_date:
+                try:
+                    timestamp = parsedate_to_datetime(message_date)
+                    if timestamp.tzinfo is None:
+                        timestamp = timestamp.replace(tzinfo=timezone.utc)
+                except Exception:
+                    timestamp = datetime.now(tz=timezone.utc)
+            else:
+                timestamp = datetime.now(tz=timezone.utc)
+
+            store.ingest(
+                InboundPayload(
+                    sender=sender,
+                    timestamp=timestamp,
+                    message_body=body,
+                    source=InboundSource.email_imap,
+                    device_id=device_id,
+                ),
+                subject=subject,
+            )
+            pulled += 1
+
+    return pulled
+
+
 def create_app(settings: Optional[Settings] = None) -> FastAPI:
     settings = settings or get_settings()
     store = InMemoryStore(settings)
@@ -124,6 +201,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     app.state.store = store
     app.state.worker = worker
     app.state.settings = settings
+    imap_credentials: Dict[str, Dict[str, Any]] = {}
 
     async def generate_assistant_reply(payload: AssistantChatRequest) -> AssistantChatResponse:
         if not settings.openai_api_key:
@@ -313,6 +391,58 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         return HTMLResponse(
             "<h2>CareBridge Email Connected (Dev Mode)</h2><p>Return to app and tap \"I Approved Email Access\".</p>"
         )
+
+    @app.post("/email/connect-imap")
+    async def email_connect_imap(payload: EmailImapConnectRequest) -> JSONResponse:
+        provider = EmailProvider.outlook if "outlook" in payload.email.lower() or "hotmail" in payload.email.lower() else EmailProvider.gmail
+        cfg = {
+            "device_id": payload.device_id,
+            "email": payload.email,
+            "host": payload.host,
+            "port": payload.port,
+            "password": payload.password,
+            "mailbox": payload.mailbox,
+        }
+        try:
+            pulled = _pull_imap_once(store, cfg)
+        except Exception as exc:
+            store.mark_email_error(
+                device_id=payload.device_id,
+                email=payload.email,
+                provider=provider,
+                error=str(exc),
+            )
+            response = EmailImapConnectResponse(connected=False, pulled_messages=0, message="IMAP login failed")
+            return JSONResponse(response.model_dump(mode="json"), status_code=400)
+
+        imap_credentials[payload.device_id] = cfg
+        store.mark_email_connected(device_id=payload.device_id, email=payload.email, provider=provider)
+        response = EmailImapConnectResponse(
+            connected=True,
+            pulled_messages=pulled,
+            message="Email connected and inbox pull completed",
+        )
+        return JSONResponse(response.model_dump(mode="json"))
+
+    @app.post("/email/pull/{device_id}")
+    async def email_pull(device_id: str) -> JSONResponse:
+        cfg = imap_credentials.get(device_id)
+        if not cfg:
+            return JSONResponse(
+                EmailImapConnectResponse(connected=False, pulled_messages=0, message="No IMAP credentials stored for this device").model_dump(mode="json"),
+                status_code=400,
+            )
+        try:
+            pulled = _pull_imap_once(store, cfg)
+            return JSONResponse(
+                EmailImapConnectResponse(connected=True, pulled_messages=pulled, message="Inbox pull complete").model_dump(mode="json")
+            )
+        except Exception as exc:
+            store.mark_email_error(device_id=device_id, email=cfg.get("email"), provider=None, error=str(exc))
+            return JSONResponse(
+                EmailImapConnectResponse(connected=False, pulled_messages=0, message="Inbox pull failed").model_dump(mode="json"),
+                status_code=400,
+            )
 
     @app.get("/email/status/{device_id}")
     async def email_status(device_id: str) -> JSONResponse:

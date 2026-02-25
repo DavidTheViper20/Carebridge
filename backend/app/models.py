@@ -119,3 +119,18 @@ class AssistantChatRequest(BaseModel):
 class AssistantChatResponse(BaseModel):
     reply: str
     model: str
+
+
+class EmailImapConnectRequest(BaseModel):
+    device_id: str
+    email: str
+    host: str
+    port: int = 993
+    password: str
+    mailbox: str = "INBOX"
+
+
+class EmailImapConnectResponse(BaseModel):
+    connected: bool
+    pulled_messages: int = 0
+    message: str

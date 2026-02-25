@@ -31,6 +31,10 @@ final class AppViewModel: ObservableObject {
     @Published var healthStatus: AutomationHealthStatus?
     @Published var emailProvider: EmailProvider = .gmail
     @Published var emailAddress = ""
+    @Published var emailImapHost = "outlook.office365.com"
+    @Published var emailImapPort = "993"
+    @Published var emailImapMailbox = "INBOX"
+    @Published var emailPassword = ""
     @Published var emailConnectionStatus: EmailConnectionStatus?
     @Published var emailConnectLoading = false
     @Published var messages: [InboundMessage] = []
@@ -188,6 +192,38 @@ final class AppViewModel: ObservableObject {
         }
     }
 
+    func connectEmailWithPassword() async {
+        let normalizedEmail = emailAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedHost = emailImapHost.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedMailbox = emailImapMailbox.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard !normalizedEmail.isEmpty, !normalizedHost.isEmpty, !emailPassword.isEmpty else {
+            bannerMessage = "Please enter email, host, and password."
+            return
+        }
+
+        let port = Int(emailImapPort) ?? 993
+
+        emailConnectLoading = true
+        defer { emailConnectLoading = false }
+
+        do {
+            let result = try await backendClient.connectImap(
+                deviceId: deviceId,
+                email: normalizedEmail,
+                host: normalizedHost,
+                port: port,
+                password: emailPassword,
+                mailbox: normalizedMailbox.isEmpty ? "INBOX" : normalizedMailbox
+            )
+            bannerMessage = "\(result.message). Pulled \(result.pulledMessages) email(s)."
+            await refreshEmailConnectionStatus()
+            await refreshFeed()
+        } catch {
+            bannerMessage = "Could not connect IMAP. Check credentials and server."
+        }
+    }
+
     func simulateInboundForDemo() async {
         guard !useDemoMode else {
             loadDemoSeed()
@@ -210,12 +246,15 @@ final class AppViewModel: ObservableObject {
         }
 
         do {
+            _ = try? await backendClient.pullEmail(deviceId: deviceId)
             let feed = try await backendClient.fetchFeed(deviceId: deviceId)
             messages = feed.messages
             tasks = feed.tasks
             if let first = feed.messages.first {
                 let summary = await assistantService.summarize(message: first)
                 assistantSummary = "\(summary.title)\n\(summary.body)"
+            } else {
+                assistantSummary = "I will summarize care updates here and suggest next actions."
             }
         } catch {
             bannerMessage = "Could not refresh feed from backend."
