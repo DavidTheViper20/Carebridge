@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
-from typing import Literal
+from typing import Dict, List, Literal, Optional, Union
 
 from pydantic import BaseModel, Field
 
@@ -26,9 +26,9 @@ class UserProfile(BaseModel):
 
 class PractitionerProfile(BaseModel):
     name: str
-    clinic: str | None = None
-    email: str | None = None
-    phone: str | None = None
+    clinic: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
 
 
 class InboundPayload(BaseModel):
@@ -55,7 +55,7 @@ class InboundMessage(BaseModel):
     received_at: datetime
     source: InboundSource
     device_id: str
-    subject: str | None = None
+    subject: Optional[str] = None
     body: str
     hash: str
     intent: str
@@ -63,9 +63,9 @@ class InboundMessage(BaseModel):
 
 class CalendarSuggestion(BaseModel):
     title: str
-    start_iso: str | None = None
-    end_iso: str | None = None
-    location: str | None = None
+    start_iso: Optional[str] = None
+    end_iso: Optional[str] = None
+    location: Optional[str] = None
     notes: str
     confidence: float
 
@@ -74,7 +74,7 @@ class ExtractedTask(BaseModel):
     id: str
     message_id: str
     summary: str
-    details: dict[str, str | float | None]
+    details: Dict[str, Optional[Union[str, float]]]
     confidence: float
     status: Literal["new", "confirmed", "dismissed"] = "new"
     calendar_suggestion: CalendarSuggestion
@@ -84,13 +84,13 @@ class AutomationHealthStatus(BaseModel):
     device_id: str
     shortcuts_connected: bool
     email_monitoring_enabled: bool
-    last_test_callback_at: datetime | None = None
+    last_test_callback_at: Optional[datetime] = None
 
 
 class IngestResponse(BaseModel):
     status: Literal["processed", "ignored", "duplicate"]
-    message_id: str | None = None
-    reason: str | None = None
+    message_id: Optional[str] = None
+    reason: Optional[str] = None
 
 
 class EmailOAuthStartResponse(BaseModel):
@@ -102,18 +102,18 @@ class EmailOAuthStartResponse(BaseModel):
 
 class EmailConnectionStatus(BaseModel):
     device_id: str
-    provider: EmailProvider | None = None
-    email: str | None = None
+    provider: Optional[EmailProvider] = None
+    email: Optional[str] = None
     connected: bool = False
     pending_authorization: bool = False
-    connected_at: datetime | None = None
-    last_error: str | None = None
+    connected_at: Optional[datetime] = None
+    last_error: Optional[str] = None
 
 
 class AssistantChatRequest(BaseModel):
     device_id: str
     message: str
-    context: list[str] = []
+    context: List[str] = []
 
 
 class AssistantChatResponse(BaseModel):

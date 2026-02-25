@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from threading import Lock
 from urllib.parse import urlencode
 from uuid import uuid4
+from typing import Dict, Optional, Tuple
 
 from app.config import Settings
 from app.models import EmailProvider
@@ -20,7 +21,7 @@ class PendingOAuthState:
 class OAuthStateStore:
     def __init__(self) -> None:
         self._lock = Lock()
-        self._states: dict[str, PendingOAuthState] = {}
+        self._states: Dict[str, PendingOAuthState] = {}
 
     def create(self, device_id: str, email: str, provider: EmailProvider) -> PendingOAuthState:
         state = uuid4().hex
@@ -29,7 +30,7 @@ class OAuthStateStore:
             self._states[state] = pending
         return pending
 
-    def consume(self, state: str) -> PendingOAuthState | None:
+    def consume(self, state: str) -> Optional[PendingOAuthState]:
         with self._lock:
             return self._states.pop(state, None)
 
@@ -37,8 +38,8 @@ class OAuthStateStore:
 def build_oauth_url(
     settings: Settings,
     pending: PendingOAuthState,
-    public_base_url: str | None = None,
-) -> tuple[str, bool]:
+    public_base_url: Optional[str] = None,
+) -> Tuple[str, bool]:
     provider = pending.provider
     if provider == EmailProvider.gmail and settings.gmail_client_id:
         query = urlencode(

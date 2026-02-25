@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from threading import Lock
 from uuid import uuid4
+from typing import Dict, List, Optional
 
 from app.config import Settings
 from app.dedupe import DedupeWindow
@@ -29,10 +30,10 @@ class InMemoryStore:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.lock = Lock()
-        self.messages: list[InboundMessage] = []
-        self.tasks: list[ExtractedTask] = []
-        self.callbacks: dict[str, datetime] = {}
-        self.email_connections: dict[str, EmailConnectionStatus] = {}
+        self.messages: List[InboundMessage] = []
+        self.tasks: List[ExtractedTask] = []
+        self.callbacks: Dict[str, datetime] = {}
+        self.email_connections: Dict[str, EmailConnectionStatus] = {}
         self.dedupe = DedupeWindow(settings.dedupe_window_seconds)
 
     def _trim_if_needed(self) -> None:
@@ -41,7 +42,7 @@ class InMemoryStore:
         self.messages = self.messages[-self.settings.max_retained_messages :]
         self.tasks = self.tasks[-self.settings.max_retained_messages :]
 
-    def mark_callback(self, device_id: str, ts: datetime | None = None) -> None:
+    def mark_callback(self, device_id: str, ts: Optional[datetime] = None) -> None:
         self.callbacks[device_id] = ts or datetime.now(tz=timezone.utc)
 
     def health(self, device_id: str) -> AutomationHealthStatus:
@@ -83,7 +84,7 @@ class InMemoryStore:
             self.email_connections[device_id] = status
         return status
 
-    def mark_email_error(self, device_id: str, email: str | None, provider: EmailProvider | None, error: str) -> EmailConnectionStatus:
+    def mark_email_error(self, device_id: str, email: Optional[str], provider: Optional[EmailProvider], error: str) -> EmailConnectionStatus:
         status = EmailConnectionStatus(
             device_id=device_id,
             provider=provider,
@@ -101,7 +102,7 @@ class InMemoryStore:
         with self.lock:
             return self.email_connections.get(device_id) or EmailConnectionStatus(device_id=device_id)
 
-    def ingest(self, payload: InboundPayload, subject: str | None = None) -> IngestResponse:
+    def ingest(self, payload: InboundPayload, subject: Optional[str] = None) -> IngestResponse:
         with self.lock:
             if payload.source == InboundSource.test_callback:
                 self.mark_callback(payload.device_id, payload.timestamp)
@@ -152,7 +153,7 @@ class InMemoryStore:
             self._trim_if_needed()
             return IngestResponse(status="processed", message_id=message_id)
 
-    def get_feed(self, device_id: str | None = None) -> dict[str, list[dict]]:
+    def get_feed(self, device_id: Optional[str] = None) -> Dict[str, List[dict]]:
         with self.lock:
             messages = self.messages
             tasks = self.tasks

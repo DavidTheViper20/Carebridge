@@ -4,7 +4,7 @@ import json
 import logging
 import asyncio
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Dict, List, Optional
 
 import httpx
 
@@ -50,7 +50,7 @@ def _extract_text(value: Any) -> str:
     return ""
 
 
-def _normalize_imessage_payload(data: dict[str, Any]) -> dict[str, Any]:
+def _normalize_imessage_payload(data: Dict[str, Any]) -> Dict[str, Any]:
     shortcut_input = data.get("shortcut_input") or data.get("shortcutInput") or data.get("input")
 
     sender = _extract_text(data.get("sender")) or _extract_text(data.get("from")) or _extract_text(data.get("sender_name"))
@@ -105,7 +105,7 @@ def _parse_imessage_payload(raw_body: bytes) -> InboundPayload:
         raise HTTPException(status_code=422, detail=exc.errors()) from exc
 
 
-def require_valid_signature(raw_body: bytes, signature_header: str | None, settings: Settings) -> None:
+def require_valid_signature(raw_body: bytes, signature_header: Optional[str], settings: Settings) -> None:
     if not signature_header and (settings.allow_unsigned_webhooks_dev or settings.env != "production"):
         logger.warning("unsigned webhook accepted in dev mode")
         return
@@ -113,12 +113,12 @@ def require_valid_signature(raw_body: bytes, signature_header: str | None, setti
         raise HTTPException(status_code=401, detail="invalid signature")
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Optional[Settings] = None) -> FastAPI:
     settings = settings or get_settings()
     store = InMemoryStore(settings)
     worker = EmailMonitorWorker(store=store, settings=settings, poll_seconds=settings.email_poll_seconds)
     oauth_states = OAuthStateStore()
-    worker_task: asyncio.Task | None = None
+    worker_task: Optional[asyncio.Task] = None
 
     app = FastAPI(title=settings.app_name, version="0.1.0")
     app.state.store = store
@@ -134,7 +134,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return AssistantChatResponse(reply=fallback, model="offline-fallback")
 
         system_prompt = settings.assistant_system_prompt
-        messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+        messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
         for ctx in payload.context[-8:]:
             if ctx.strip():
                 messages.append({"role": "user", "content": ctx.strip()})
@@ -189,7 +189,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/webhook/imessage")
     async def imessage_webhook(
         request: Request,
-        x_carebridge_signature: str | None = Header(default=None),
+        x_carebridge_signature: Optional[str] = Header(default=None),
     ) -> JSONResponse:
         raw_body = await request.body()
         require_valid_signature(raw_body, x_carebridge_signature, settings)
@@ -203,7 +203,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def test_callback(
         request: Request,
         payload: InboundPayload,
-        x_carebridge_signature: str | None = Header(default=None),
+        x_carebridge_signature: Optional[str] = Header(default=None),
     ) -> JSONResponse:
         raw_body = await request.body()
         require_valid_signature(raw_body, x_carebridge_signature, settings)
@@ -217,7 +217,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def email_ingest(
         request: Request,
         payload: EmailIngressPayload,
-        x_carebridge_signature: str | None = Header(default=None),
+        x_carebridge_signature: Optional[str] = Header(default=None),
     ) -> JSONResponse:
         raw_body = await request.body()
         require_valid_signature(raw_body, x_carebridge_signature, settings)
@@ -270,8 +270,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/email/oauth/callback")
     async def email_oauth_callback(
         state: str = Query(...),
-        code: str | None = Query(default=None),
-        error: str | None = Query(default=None),
+        code: Optional[str] = Query(default=None),
+        error: Optional[str] = Query(default=None),
     ) -> HTMLResponse:
         pending = oauth_states.consume(state)
         if pending is None:
@@ -325,7 +325,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(status.model_dump(mode="json"))
 
     @app.get("/feed")
-    async def feed(device_id: str | None = None) -> JSONResponse:
+    async def feed(device_id: Optional[str] = None) -> JSONResponse:
         return JSONResponse(store.get_feed(device_id=device_id))
 
     @app.post("/assistant/chat")

@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import re
 from datetime import datetime
+from typing import Dict, Optional, Tuple, Union
 
 from dateutil import parser as date_parser
 
@@ -43,7 +44,7 @@ def hash_message(sender: str, timestamp: datetime, body: str, source: str) -> st
     return hashlib.sha256(basis.encode("utf-8")).hexdigest()
 
 
-def _extract_datetime(text: str, fallback: datetime) -> tuple[str | None, float]:
+def _extract_datetime(text: str, fallback: datetime) -> Tuple[Optional[str], float]:
     try:
         parsed = date_parser.parse(text, fuzzy=True, default=fallback)
         return parsed.isoformat(), 0.76
@@ -51,7 +52,7 @@ def _extract_datetime(text: str, fallback: datetime) -> tuple[str | None, float]
         return None, 0.42
 
 
-def extract_appointment_details(body: str, fallback_timestamp: datetime) -> dict[str, str | float | None]:
+def extract_appointment_details(body: str, fallback_timestamp: datetime) -> Dict[str, Optional[Union[str, float]]]:
     start_iso, confidence = _extract_datetime(body, fallback_timestamp)
     location_match = re.search(r"(?:at|location)\s+([A-Za-z0-9 ,\-]+)", body, flags=re.IGNORECASE)
     practitioner_match = re.search(r"(?:Dr\.?|Practitioner)\s+([A-Za-z .'-]+)", body, flags=re.IGNORECASE)
@@ -67,7 +68,7 @@ def extract_appointment_details(body: str, fallback_timestamp: datetime) -> dict
     }
 
 
-def suggest_calendar_entry(sender: str, details: dict[str, str | float | None], message_body: str) -> CalendarSuggestion:
+def suggest_calendar_entry(sender: str, details: Dict[str, Optional[Union[str, float]]], message_body: str) -> CalendarSuggestion:
     confidence = float(details.get("confidence") or 0.4)
     title = "Cancer Care Appointment"
     if details.get("practitioner"):
