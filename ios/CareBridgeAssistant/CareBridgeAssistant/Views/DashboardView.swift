@@ -334,7 +334,7 @@ struct SettingsView: View {
                 Button(viewModel.emailConnectLoading ? "Connecting..." : "Connect Outlook") {
                     Task {
                         if let url = await viewModel.beginEmailOAuth() {
-                            UIApplication.shared.open(url)
+                            await UIApplication.shared.open(url)
                         }
                     }
                 }
