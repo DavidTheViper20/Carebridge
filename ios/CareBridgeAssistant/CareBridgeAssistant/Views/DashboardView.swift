@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum DashboardRoute: Hashable {
     case fileManagement
@@ -329,14 +330,22 @@ struct SettingsView: View {
                 TextField("Email", text: $viewModel.emailAddress)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.emailAddress)
-                SecureField("Email Password", text: $viewModel.emailPassword)
 
-                Button(viewModel.emailConnectLoading ? "Connecting..." : "Connect Email") {
+                Button(viewModel.emailConnectLoading ? "Connecting..." : "Connect Outlook") {
                     Task {
-                        await viewModel.connectEmailWithPassword()
+                        if let url = await viewModel.beginEmailOAuth() {
+                            UIApplication.shared.open(url)
+                        }
                     }
                 }
                 .disabled(viewModel.emailConnectLoading)
+
+                Button("I Approved Outlook Access") {
+                    Task {
+                        await viewModel.refreshEmailConnectionStatus()
+                        await viewModel.refreshFeed()
+                    }
+                }
             }
 
             Section("Developer") {

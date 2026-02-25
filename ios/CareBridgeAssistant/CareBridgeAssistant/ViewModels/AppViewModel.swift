@@ -29,7 +29,7 @@ final class AppViewModel: ObservableObject {
     @Published var userProfile = UserProfile(name: "", email: "")
     @Published var practitionerProfile = PractitionerProfile(name: "", clinic: "", email: "")
     @Published var healthStatus: AutomationHealthStatus?
-    @Published var emailProvider: EmailProvider = .gmail
+    @Published var emailProvider: EmailProvider = .outlook
     @Published var emailAddress = ""
     @Published var emailImapHost = "outlook.office365.com"
     @Published var emailImapPort = "993"
@@ -158,15 +158,16 @@ final class AppViewModel: ObservableObject {
         defer { emailConnectLoading = false }
 
         do {
+            let provider: EmailProvider = .outlook
             let authURL = try await backendClient.startEmailOAuth(
                 deviceId: deviceId,
                 email: normalizedEmail,
-                provider: emailProvider
+                provider: provider
             )
-            bannerMessage = "Opening provider approval page..."
+            bannerMessage = "Opening Microsoft sign-in..."
             return authURL
         } catch {
-            bannerMessage = "Could not start email connection. Check backend."
+            bannerMessage = "Could not start Outlook connection. Check backend OAuth config."
             return nil
         }
     }

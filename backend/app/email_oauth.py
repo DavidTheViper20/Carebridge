@@ -62,7 +62,7 @@ def build_oauth_url(
                 "client_id": settings.outlook_client_id,
                 "redirect_uri": settings.outlook_redirect_uri,
                 "response_type": "code",
-                "scope": "openid email profile offline_access IMAP.AccessAsUser.All",
+                "scope": "openid email profile offline_access User.Read Mail.Read",
                 "state": pending.state,
                 "login_hint": pending.email,
             }

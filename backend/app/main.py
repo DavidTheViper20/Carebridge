@@ -190,6 +190,111 @@ def _pull_imap_once(store: InMemoryStore, cfg: Dict[str, Any]) -> int:
     return pulled
 
 
+async def _exchange_outlook_code(settings: Settings, code: str) -> Dict[str, Any]:
+    if not settings.outlook_client_id or not settings.outlook_client_secret:
+        raise HTTPException(status_code=500, detail="Outlook OAuth credentials are not configured")
+
+    token_url = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
+    data = {
+        "client_id": settings.outlook_client_id,
+        "client_secret": settings.outlook_client_secret,
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": settings.outlook_redirect_uri,
+        "scope": "openid email profile offline_access User.Read Mail.Read",
+    }
+    async with httpx.AsyncClient(timeout=30) as client:
+        resp = await client.post(token_url, data=data)
+        if resp.status_code >= 400:
+            raise HTTPException(status_code=400, detail=f"Outlook token exchange failed: {resp.text}")
+        return resp.json()
+
+
+async def _refresh_outlook_token(settings: Settings, refresh_token: str) -> Dict[str, Any]:
+    token_url = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
+    data = {
+        "client_id": settings.outlook_client_id,
+        "client_secret": settings.outlook_client_secret,
+        "grant_type": "refresh_token",
+        "refresh_token": refresh_token,
+        "redirect_uri": settings.outlook_redirect_uri,
+        "scope": "openid email profile offline_access User.Read Mail.Read",
+    }
+    async with httpx.AsyncClient(timeout=30) as client:
+        resp = await client.post(token_url, data=data)
+        if resp.status_code >= 400:
+            raise HTTPException(status_code=400, detail=f"Outlook token refresh failed: {resp.text}")
+        return resp.json()
+
+
+async def _pull_outlook_graph_once(
+    store: InMemoryStore,
+    settings: Settings,
+    device_id: str,
+    email: str,
+    token_state: Dict[str, Any],
+) -> int:
+    access_token = token_state.get("access_token")
+    refresh_token = token_state.get("refresh_token")
+    if not access_token:
+        raise HTTPException(status_code=400, detail="missing Outlook access token")
+
+    url = "https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages"
+    params = {
+        "$top": "15",
+        "$filter": "isRead eq false",
+        "$orderby": "receivedDateTime desc",
+        "$select": "subject,from,receivedDateTime,bodyPreview",
+    }
+
+    async with httpx.AsyncClient(timeout=30) as client:
+        resp = await client.get(url, params=params, headers={"Authorization": f"Bearer {access_token}"})
+
+        if resp.status_code == 401 and refresh_token:
+            refreshed = await _refresh_outlook_token(settings, refresh_token)
+            token_state["access_token"] = refreshed.get("access_token")
+            token_state["refresh_token"] = refreshed.get("refresh_token", refresh_token)
+            access_token = token_state.get("access_token")
+            resp = await client.get(url, params=params, headers={"Authorization": f"Bearer {access_token}"})
+
+        if resp.status_code >= 400:
+            raise HTTPException(status_code=400, detail=f"Outlook inbox pull failed: {resp.text}")
+
+        payload = resp.json()
+        items = payload.get("value") or []
+
+    pulled = 0
+    for item in items:
+        sender_obj = item.get("from") or {}
+        sender_email = ((sender_obj.get("emailAddress") or {}).get("address") or email).strip()
+        subject = (item.get("subject") or "").strip()
+        body_preview = (item.get("bodyPreview") or "").strip()
+        received_at = item.get("receivedDateTime")
+
+        if received_at:
+            try:
+                timestamp = datetime.fromisoformat(received_at.replace("Z", "+00:00"))
+            except Exception:
+                timestamp = datetime.now(tz=timezone.utc)
+        else:
+            timestamp = datetime.now(tz=timezone.utc)
+
+        body = body_preview or subject
+        store.ingest(
+            InboundPayload(
+                sender=sender_email,
+                timestamp=timestamp,
+                message_body=body,
+                source=InboundSource.email_webhook,
+                device_id=device_id,
+            ),
+            subject=subject,
+        )
+        pulled += 1
+
+    return pulled
+
+
 def create_app(settings: Optional[Settings] = None) -> FastAPI:
     settings = settings or get_settings()
     store = InMemoryStore(settings)
@@ -202,6 +307,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     app.state.worker = worker
     app.state.settings = settings
     imap_credentials: Dict[str, Dict[str, Any]] = {}
+    oauth_tokens: Dict[str, Dict[str, Any]] = {}
 
     async def generate_assistant_reply(payload: AssistantChatRequest) -> AssistantChatResponse:
         if not settings.openai_api_key:
@@ -376,10 +482,28 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             )
             raise HTTPException(status_code=400, detail="missing authorization code")
 
-        # TODO: Exchange authorization code for refresh/access tokens and store encrypted credentials.
+        if pending.provider != EmailProvider.outlook:
+            store.mark_email_error(
+                device_id=pending.device_id,
+                email=pending.email,
+                provider=pending.provider,
+                error="Only Outlook OAuth is implemented in this build",
+            )
+            return HTMLResponse(
+                "<h2>Provider Not Supported</h2><p>Please use Outlook sign-in in this build.</p>",
+                status_code=400,
+            )
+
+        token_payload = await _exchange_outlook_code(settings, code)
+        oauth_tokens[pending.device_id] = {
+            "access_token": token_payload.get("access_token"),
+            "refresh_token": token_payload.get("refresh_token"),
+            "provider": "outlook",
+            "email": pending.email,
+        }
         store.mark_email_connected(device_id=pending.device_id, email=pending.email, provider=pending.provider)
         return HTMLResponse(
-            "<h2>CareBridge Email Connected</h2><p>You can return to the app and tap \"I Approved Email Access\".</p>"
+            "<h2>CareBridge Outlook Connected</h2><p>You can return to the app and tap \"I Approved Outlook Access\".</p>"
         )
 
     @app.get("/email/oauth/dev-complete")
@@ -431,22 +555,48 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @app.post("/email/pull/{device_id}")
     async def email_pull(device_id: str) -> JSONResponse:
         cfg = imap_credentials.get(device_id)
-        if not cfg:
-            return JSONResponse(
-                EmailImapConnectResponse(connected=False, pulled_messages=0, message="No IMAP credentials stored for this device").model_dump(mode="json"),
-                status_code=400,
-            )
-        try:
-            pulled = _pull_imap_once(store, cfg)
-            return JSONResponse(
-                EmailImapConnectResponse(connected=True, pulled_messages=pulled, message="Inbox pull complete").model_dump(mode="json")
-            )
-        except Exception as exc:
-            store.mark_email_error(device_id=device_id, email=cfg.get("email"), provider=None, error=str(exc))
-            return JSONResponse(
-                EmailImapConnectResponse(connected=False, pulled_messages=0, message="Inbox pull failed").model_dump(mode="json"),
-                status_code=400,
-            )
+        if cfg:
+            try:
+                pulled = _pull_imap_once(store, cfg)
+                return JSONResponse(
+                    EmailImapConnectResponse(connected=True, pulled_messages=pulled, message="Inbox pull complete").model_dump(mode="json")
+                )
+            except Exception as exc:
+                store.mark_email_error(device_id=device_id, email=cfg.get("email"), provider=None, error=str(exc))
+                return JSONResponse(
+                    EmailImapConnectResponse(connected=False, pulled_messages=0, message=f"Inbox pull failed: {exc}").model_dump(mode="json"),
+                    status_code=400,
+                )
+
+        token_state = oauth_tokens.get(device_id)
+        if token_state:
+            try:
+                pulled = await _pull_outlook_graph_once(
+                    store=store,
+                    settings=settings,
+                    device_id=device_id,
+                    email=token_state.get("email") or "",
+                    token_state=token_state,
+                )
+                return JSONResponse(
+                    EmailImapConnectResponse(connected=True, pulled_messages=pulled, message="Outlook inbox pull complete").model_dump(mode="json")
+                )
+            except Exception as exc:
+                store.mark_email_error(
+                    device_id=device_id,
+                    email=token_state.get("email"),
+                    provider=EmailProvider.outlook,
+                    error=str(exc),
+                )
+                return JSONResponse(
+                    EmailImapConnectResponse(connected=False, pulled_messages=0, message=f"Outlook pull failed: {exc}").model_dump(mode="json"),
+                    status_code=400,
+                )
+
+        return JSONResponse(
+            EmailImapConnectResponse(connected=False, pulled_messages=0, message="No email connection for this device. Connect Outlook first.").model_dump(mode="json"),
+            status_code=400,
+        )
 
     @app.get("/email/status/{device_id}")
     async def email_status(device_id: str) -> JSONResponse:

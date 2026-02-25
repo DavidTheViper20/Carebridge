@@ -96,16 +96,23 @@ struct OnboardingRootView: View {
                         viewModel.emailAddress = newValue
                     }
 
-                SecureField("Email Password", text: $viewModel.emailPassword)
-                    .textFieldStyle(.roundedBorder)
-
-                Button("Connect Email") {
+                Button("Connect Outlook") {
                     Task {
-                        await viewModel.connectEmailWithPassword()
+                        if let url = await viewModel.beginEmailOAuth() {
+                            openURL(url)
+                        }
                     }
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(CareBridgeTheme.secondary)
+
+                Button("I Approved Outlook Access") {
+                    Task {
+                        await viewModel.refreshEmailConnectionStatus()
+                        await viewModel.refreshFeed()
+                    }
+                }
+                .buttonStyle(.bordered)
 
                 if viewModel.emailConnectLoading {
                     ProgressView("Checking email connection...")
