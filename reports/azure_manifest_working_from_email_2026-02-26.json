@@ -1,0 +1,74 @@
+{
+  "id": "c1934c78-2d63-4274-bc03-29456ffb995d",
+  "acceptMappedClaims": null,
+  "accessTokenAcceptedVersion": 2,
+  "addIns": [],
+  "allowPublicClient": null,
+  "appId": "87dc91fa-0fd8-40a3-a09b-597dbb645cf1",
+  "appRoles": [],
+  "oauth2AllowUrlPathMatching": false,
+  "createdDateTime": "2026-02-25T23:57:11Z",
+  "description": null,
+  "certification": null,
+  "disabledByMicrosoftStatus": null,
+  "groupMembershipClaims": null,
+  "identifierUris": [],
+  "informationalUrls": {
+    "termsOfService": null,
+    "support": null,
+    "privacy": null,
+    "marketing": null
+  },
+  "keyCredentials": [],
+  "knownClientApplications": [],
+  "logoUrl": null,
+  "logoutUrl": null,
+  "name": "CareBridge Assistant",
+  "notes": null,
+  "oauth2AllowIdTokenImplicitFlow": false,
+  "oauth2AllowImplicitFlow": false,
+  "oauth2Permissions": [],
+  "oauth2RequirePostResponse": false,
+  "optionalClaims": null,
+  "orgRestrictions": [],
+  "parentalControlSettings": {
+    "countriesBlockedForMinors": [],
+    "legalAgeGroupRule": "Allow"
+  },
+  "passwordCredentials": [
+    {
+      "customKeyIdentifier": null,
+      "endDate": "2026-08-25T01:05:28.073Z",
+      "keyId": "8e1c5721-9fd0-4050-96fa-01ad016e1221",
+      "startDate": "2026-02-26T00:05:28.073Z",
+      "value": null,
+      "createdOn": "2026-02-26T00:05:57.5606248Z",
+      "hint": "9fP",
+      "displayName": "Secret"
+    }
+  ],
+  "preAuthorizedApplications": [],
+  "publisherDomain": null,
+  "replyUrlsWithType": [
+    {
+      "url": "http://localhost:8000/email/oauth/callback",
+      "type": "Web"
+    }
+  ],
+  "requiredResourceAccess": [
+    {
+      "resourceAppId": "00000003-0000-0000-c000-000000000000",
+      "resourceAccess": [
+        {
+          "id": "e1fe6dd8-ba31-4d61-89e7-88639da4683d",
+          "type": "Scope"
+        }
+      ]
+    }
+  ],
+  "samlMetadataUrl": null,
+  "signInUrl": null,
+  "signInAudience": "PersonalMicrosoftAccount",
+  "tags": [],
+  "tokenEncryptionKeyId": null
+}
