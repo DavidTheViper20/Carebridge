@@ -76,7 +76,7 @@ final class AppViewModel: ObservableObject {
 
     init(
         backendClient: BackendClient = BackendClient(),
-        assistantService: AssistantService = StubAssistantService(),
+        assistantService: AssistantService = OnDeviceCareAssistantService(),
         calendarService: CalendarService = EventKitCalendarService()
     ) {
         self.backendClient = backendClient
@@ -257,7 +257,18 @@ final class AppViewModel: ObservableObject {
             _ = try? await backendClient.pullEmail(deviceId: deviceId)
             let feed = try await backendClient.fetchFeed(deviceId: deviceId)
             messages = feed.messages
-            tasks = feed.tasks
+
+            var mergedTasks = feed.tasks
+            let knownMessageIDs = Set(feed.tasks.map(\.messageId))
+
+            for message in feed.messages where !knownMessageIDs.contains(message.id) {
+                if let parsed = await assistantService.extract_appointment_details(message: message) {
+                    mergedTasks.append(parsed)
+                }
+            }
+
+            tasks = mergedTasks.sorted { $0.confidence > $1.confidence }
+
             if let first = feed.messages.first {
                 let summary = await assistantService.summarize(message: first)
                 assistantSummary = "\(summary.title)\n\(summary.body)"

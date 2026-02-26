@@ -24,6 +24,7 @@ struct DashboardView: View {
                     }
 
                     assistantSection
+                    todoSection
                     inboxSection
                     quickActionsSection
                 }
@@ -110,6 +111,32 @@ struct DashboardView: View {
                         }
                     }
                     .transition(.opacity)
+                }
+            }
+        }
+    }
+
+    private var todoSection: some View {
+        CardContainer(title: "Detected To-Do Items") {
+            if viewModel.tasks.isEmpty {
+                Text("No appointment to-dos detected yet.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            } else {
+                ForEach(Array(viewModel.tasks.prefix(3))) { task in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(task.summary)
+                            .font(.headline)
+                        Text(task.calendarSuggestion.title)
+                            .font(.subheadline)
+                        if let start = task.calendarSuggestion.startIso {
+                            Text(start)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 4)
                 }
             }
         }
