@@ -67,7 +67,7 @@ def build_oauth_url(
                 "login_hint": pending.email,
             }
         )
-        return f"https://login.microsoftonline.com/common/oauth2/v2.0/authorize?{query}", False
+        return f"https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?{query}", False
 
     # Dev fallback path for local end-to-end validation without provider credentials.
     base_url = (public_base_url or settings.public_base_url).rstrip("/")

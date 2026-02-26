@@ -194,7 +194,7 @@ async def _exchange_outlook_code(settings: Settings, code: str) -> Dict[str, Any
     if not settings.outlook_client_id or not settings.outlook_client_secret:
         raise HTTPException(status_code=500, detail="Outlook OAuth credentials are not configured")
 
-    token_url = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
+    token_url = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
     data = {
         "client_id": settings.outlook_client_id,
         "client_secret": settings.outlook_client_secret,
@@ -211,7 +211,7 @@ async def _exchange_outlook_code(settings: Settings, code: str) -> Dict[str, Any
 
 
 async def _refresh_outlook_token(settings: Settings, refresh_token: str) -> Dict[str, Any]:
-    token_url = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
+    token_url = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
     data = {
         "client_id": settings.outlook_client_id,
         "client_secret": settings.outlook_client_secret,
