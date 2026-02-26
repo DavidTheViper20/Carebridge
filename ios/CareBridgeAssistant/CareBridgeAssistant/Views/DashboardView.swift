@@ -24,6 +24,7 @@ struct DashboardView: View {
                     }
 
                     assistantSection
+                    inboxSection
                     quickActionsSection
                 }
                 .padding()
@@ -109,6 +110,46 @@ struct DashboardView: View {
                         }
                     }
                     .transition(.opacity)
+                }
+            }
+        }
+    }
+
+    private var inboxSection: some View {
+        CardContainer(title: "Email Inbox Preview") {
+            VStack(alignment: .leading, spacing: 10) {
+                Button("Refresh + Pull Latest Emails") {
+                    Task { await viewModel.refreshFeed() }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(CareBridgeTheme.secondary)
+
+                if viewModel.messages.isEmpty {
+                    Text("No emails ingested yet.")
+                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                } else {
+                    ForEach(Array(viewModel.messages.prefix(5))) { msg in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(msg.subject?.isEmpty == false ? msg.subject! : "(No subject)")
+                                .font(.headline)
+                            Text("From: \(msg.sender)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(msg.body)
+                                .font(.subheadline)
+                                .lineLimit(3)
+                                .foregroundStyle(.primary)
+                        }
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(Color.gray.opacity(0.15), lineWidth: 1)
+                        )
+                    }
                 }
             }
         }
